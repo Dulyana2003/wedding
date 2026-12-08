@@ -8,7 +8,7 @@ const W={date:"2027-01-15T16:00:00+05:30",rsvpBy:"25 December 2026",
 venue:"Heritance Kandalama · Kasyapa Hall",addr:"Heritance Kandalama, Dambulla, Sri Lanka",map:"https://maps.app.goo.gl/S2C95rwjUSHdHjof9",
 events:[["4:00 PM","Guest Arrival","Welcome drinks as the evening begins"],["5:15 PM","Marriage Registration","The official beginning of our forever"],["5:40 PM","Poruwa Ceremony","Dulyana & Janitha begin their life together"],["7:00 PM","Cocktails & Photographs","Music and memories"],["8:00 PM","Dinner & Toasts","A celebratory feast"],["11:00 PM","Event Wrap Up","Thank you for celebrating with us"]],
 drinks:["Wine","Whisky","Arrack","Cocktails","Beer","Soft drinks / Mocktails","No preference"]};
-const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&","<":"<",">":">",'"':""","'":"'"}[c]));
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const D=new Date(W.date);
 const DP={};new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Colombo",year:"numeric",month:"long",day:"numeric"}).formatToParts(D).forEach(p=>DP[p.type]=p.value);$("#heroDate").textContent=DP.year+" "+DP.month+" "+DP.day;
 $("#heroPlace").textContent=W.venue;$("#vName").innerHTML='Heritance Kandalama<span class="hall">Kasyapa Hall</span>';$("#mapBtn").href=W.map;$("#byDate").textContent="Please respond by "+W.rsvpBy;
