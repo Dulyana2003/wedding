@@ -1,0 +1,74 @@
+Dulyana & Janitha invitation — the 2 files you must create by copy-paste on GitHub
+
+HOW: on GitHub tap  Add file > Create new file.  In the name box type the FILE NAME exactly
+(typing the slashes creates the folders automatically). Then paste ALL the text under it. Tap Commit changes.
+
+============================================================
+FILE 1 — type this name:   netlify/functions/rsvp.mjs
+============================================================
+// POST /api/rsvp — guests can only WRITE their own reply. There is no way to read replies here.
+import { getStore } from "@netlify/blobs";
+
+const clip = (s, n) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+const out = (o, status = 200) =>
+  new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+
+export default async (req) => {
+  if (req.method !== "POST") return out({ error: "POST only" }, 405);
+  let b;
+  try { b = await req.json(); } catch { return out({ error: "Bad request" }, 400); }
+  if (!b || typeof b !== "object") return out({ error: "Bad request" }, 400);
+
+  const id = String(b.id || "");
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(id)) return out({ error: "Bad id" }, 400);
+  const name = clip(b.name, 80);
+  const attending = b.attending === "yes" ? "yes" : b.attending === "no" ? "no" : null;
+  if (!name || !attending) return out({ error: "Name and attendance required" }, 400);
+
+  const yes = attending === "yes";
+  const count = yes ? Math.min(10, Math.max(1, parseInt(b.count) || 1)) : 0;
+  const alc = yes ? Math.min(count, Math.max(0, parseInt(b.alc) || 0)) : 0;
+  const rec = { name, attending, count, alc, drink: yes ? clip(b.drink, 60) : "", diet: yes ? clip(b.diet, 300) : "",
+    msg: clip(b.msg, 300), inv: clip(b.inv, 80), at: new Date().toISOString() };
+
+  try {
+    await getStore("rsvps").setJSON(id, rec);   // one record per guest id (re-submitting updates it)
+    return out({ ok: true });
+  } catch (e) {
+    return out({ error: "Could not save" }, 500);
+  }
+};
+
+export const config = { path: "/api/rsvp" };
+
+============================================================
+FILE 2 — type this name:   netlify/functions/admin.mjs
+============================================================
+// GET /api/admin — returns every reply, but only with the couple's ADMIN_PASSWORD (header x-admin-key).
+import { getStore } from "@netlify/blobs";
+import crypto from "node:crypto";
+
+const out = (o, status = 200) =>
+  new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+const hash = (v) => crypto.createHash("sha256").update(String(v)).digest();
+const same = (a, b) => crypto.timingSafeEqual(hash(a), hash(b));
+
+export default async (req) => {
+  const pw = process.env.ADMIN_PASSWORD;
+  if (!pw) return out({ error: "ADMIN_PASSWORD is not set" }, 500);
+  if (!same(req.headers.get("x-admin-key") || "", pw)) {
+    await new Promise((r) => setTimeout(r, 700));          // slows down password guessing
+    return out({ error: "Unauthorized" }, 401);
+  }
+  try {
+    const store = getStore({ name: "rsvps", consistency: "strong" });
+    const { blobs } = await store.list();
+    const rows = (await Promise.all(blobs.map((b) => store.get(b.key, { type: "json" })))).filter(Boolean);
+    return out(rows);
+  } catch (e) {
+    return out({ error: "Could not load" }, 500);
+  }
+};
+
+export const config = { path: "/api/admin" };
+
